@@ -60,14 +60,33 @@ class VehicleSearchNotifier extends StateNotifier<AsyncValue<Vehicle?>> {
       AppLogger.debug('📊 Search results count: ${results.length}');
 
       if (results.isNotEmpty) {
-        final firstResult = results.first;
-        AppLogger.debug('✅ Found vehicle: ${firstResult.toString()}');
+        // Normalize the search query: strip non-alphanumeric chars and uppercase
+        final normalizedQuery =
+            registrationNumber
+                .replaceAll(RegExp(r'[^a-zA-Z0-9]'), '')
+                .toUpperCase();
 
-        // The use case already returns Vehicle entities
-        final vehicle = firstResult;
+        // Find an exact match from results
+        final exactMatch = results.cast<Vehicle?>().firstWhere((v) {
+          final normalizedVehicleNumber =
+              v!.vehicleNumber
+                  .replaceAll(RegExp(r'[^a-zA-Z0-9]'), '')
+                  .toUpperCase();
+          return normalizedVehicleNumber == normalizedQuery;
+        }, orElse: () => null);
 
-        if (mounted) {
-          state = AsyncValue.data(vehicle);
+        if (exactMatch != null) {
+          AppLogger.debug('✅ Exact match found: ${exactMatch.vehicleNumber}');
+          if (mounted) {
+            state = AsyncValue.data(exactMatch);
+          }
+        } else {
+          AppLogger.debug(
+            '❌ No exact match found (got ${results.length} partial matches)',
+          );
+          if (mounted) {
+            state = const AsyncValue.data(null);
+          }
         }
       } else {
         AppLogger.debug('❌ No vehicles found');
